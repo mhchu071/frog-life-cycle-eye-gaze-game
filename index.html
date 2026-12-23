@@ -1,0 +1,2102 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>生物的生命週期：青蛙 | Frog Life Cycle Eye-Gaze Game</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800;900&family=Noto+Sans+TC:wght@700;900&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ==========================================================================
+       ACCESSIBLE HIGH-CONTRAST & EYE-GAZE CUSTOM VARIABLES & BASE RULES
+       ========================================================================== */
+    :root {
+      --bg-primary: #071318;
+      --bg-surface: #0f242e;
+      --bg-card: #132e3b;
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --accent-color: #fde047;
+      --border-color: #38bdf8;
+      --success-color: #4ade80;
+      --danger-color: #fb7185;
+      --card-scale: 1;
+      --cursor-x: -200px;
+      --cursor-y: -200px;
+    }
+
+    /* High-Contrast Theme: Yellow on Black */
+    body.theme-hc-yellow {
+      --bg-primary: #000000;
+      --bg-surface: #0a0a0a;
+      --bg-card: #111111;
+      --text-primary: #ffea00;
+      --text-secondary: #fff59d;
+      --accent-color: #ffea00;
+      --border-color: #ffea00;
+      --success-color: #00ff66;
+      --danger-color: #ff3b30;
+    }
+
+    /* High-Contrast Theme: White on Deep Navy Blue */
+    body.theme-hc-blue {
+      --bg-primary: #020817;
+      --bg-surface: #081433;
+      --bg-card: #0c1d47;
+      --text-primary: #ffffff;
+      --text-secondary: #e2e8f0;
+      --accent-color: #38bdf8;
+      --border-color: #ffffff;
+      --success-color: #4ade80;
+      --danger-color: #fb7185;
+    }
+
+    /* High-Contrast Theme: Black on White */
+    body.theme-hc-white {
+      --bg-primary: #f8fafc;
+      --bg-surface: #ffffff;
+      --bg-card: #ffffff;
+      --text-primary: #090d16;
+      --text-secondary: #1e293b;
+      --accent-color: #d97706;
+      --border-color: #090d16;
+      --success-color: #15803d;
+      --danger-color: #dc2626;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: none !important;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    body.theme-hc-yellow .stage-artwork-svg {
+      filter: contrast(1.45) brightness(1.12) sepia(0.45) hue-rotate(8deg) saturate(1.8);
+    }
+    body.theme-hc-blue .stage-artwork-svg {
+      filter: contrast(1.38) brightness(1.15) saturate(1.15);
+    }
+    body.theme-hc-white .stage-artwork-svg {
+      filter: contrast(1.25) saturate(1.15);
+    }
+
+    /* ==========================================================================
+       CUSTOM EYE-GAZE CURSOR WITH DWELL PROGRESS RING
+       ========================================================================== */
+    #eye-cursor {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 84px;
+      height: 84px;
+      pointer-events: none;
+      z-index: 99999;
+      transform: translate3d(calc(var(--cursor-x) - 42px), calc(var(--cursor-y) - 42px), 0) scale(calc(0.85 + var(--card-scale) * 0.15));
+      transition: transform 0.03s linear;
+      will-change: transform;
+    }
+
+    #eye-cursor .eye-pupil {
+      transition: transform 0.15s ease, fill 0.15s ease;
+      transform-origin: 42px 42px;
+    }
+
+    #eye-cursor.intersecting .eye-pupil {
+      transform: scale(1.25);
+    }
+
+    #eye-cursor .dwell-ring-progress {
+      transition: stroke-dashoffset 0.04s linear;
+      transform: rotate(-90deg);
+      transform-origin: 42px 42px;
+    }
+
+    /* ==========================================================================
+       GAZE-INTERACTIVE TARGET STYLING & 2-SECOND IDLE SHINING HINT
+       ========================================================================== */
+    .gaze-target {
+      position: relative;
+      border-width: 4px;
+      border-style: solid;
+      border-color: var(--border-color);
+      background-color: var(--bg-card);
+      color: var(--text-primary);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.2s ease,
+                  border-color 0.2s ease,
+                  background-color 0.2s ease;
+    }
+
+    .gaze-target.is-gazed {
+      transform: scale(1.045);
+      border-color: var(--accent-color) !important;
+      box-shadow: 0 0 0 6px rgba(253, 224, 71, 0.38), 0 18px 36px rgba(0, 0, 0, 0.65);
+      z-index: 20;
+    }
+
+    @keyframes idleShiningHalo {
+      0%, 100% {
+        box-shadow: 0 0 0 6px rgba(253, 224, 71, 0.55),
+                    0 0 32px 12px rgba(253, 224, 71, 0.85),
+                    0 0 65px 22px rgba(250, 204, 21, 0.5);
+        transform: scale(1.03);
+      }
+      50% {
+        box-shadow: 0 0 0 12px rgba(253, 224, 71, 0.95),
+                    0 0 54px 24px rgba(253, 224, 71, 1),
+                    0 0 95px 36px rgba(250, 204, 21, 0.8);
+        transform: scale(1.07);
+      }
+    }
+
+    @keyframes lightSweep {
+      0% {
+        transform: translateX(-140%) skewX(-22deg);
+      }
+      100% {
+        transform: translateX(260%) skewX(-22deg);
+      }
+    }
+
+    .idle-shining-hint {
+      animation: idleShiningHalo 1.35s infinite ease-in-out !important;
+      border-color: #fde047 !important;
+      z-index: 25;
+    }
+
+    .idle-shining-hint::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(255, 255, 255, 0.08) 30%,
+        rgba(253, 224, 71, 0.65) 50%,
+        rgba(255, 255, 255, 0.08) 70%,
+        transparent 100%
+      );
+      width: 55%;
+      pointer-events: none;
+      animation: lightSweep 1.5s infinite ease-in-out;
+    }
+
+    @keyframes gentleShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-14px); }
+      40% { transform: translateX(14px); }
+      60% { transform: translateX(-10px); }
+      80% { transform: translateX(10px); }
+    }
+
+    .shake-wrong {
+      animation: gentleShake 0.55s ease-in-out;
+      border-color: var(--danger-color) !important;
+    }
+
+    .scalable-stage-card {
+      width: calc(265px * var(--card-scale));
+      max-width: 92vw;
+    }
+
+    @keyframes missingSlotPulse {
+      0%, 100% {
+        border-color: var(--accent-color);
+        background-color: rgba(253, 224, 71, 0.08);
+      }
+      50% {
+        border-color: #ffffff;
+        background-color: rgba(253, 224, 71, 0.22);
+      }
+    }
+
+    .missing-slot-box {
+      border-style: dashed;
+      border-width: 5px;
+      animation: missingSlotPulse 2s infinite ease-in-out;
+    }
+
+    input[type="range"] {
+      height: 18px;
+      border-radius: 999px;
+      accent-color: var(--accent-color);
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-yellow-300 selection:text-black">
+
+  <!-- ==========================================================================
+       CUSTOM SVG EYE CURSOR WITH ANIMATED DWELL RING
+       ========================================================================== -->
+  <div id="eye-cursor" aria-hidden="true">
+    <svg width="84" height="84" viewBox="0 0 84 84" fill="none">
+      <circle cx="42" cy="42" r="37" stroke="#000000" stroke-width="10" opacity="0.82" />
+      <circle cx="42" cy="42" r="37" stroke="rgba(255,255,255,0.35)" stroke-width="6" />
+      <circle
+        id="dwell-ring-progress"
+        class="dwell-ring-progress"
+        cx="42"
+        cy="42"
+        r="37"
+        stroke="#fde047"
+        stroke-width="7.5"
+        stroke-linecap="round"
+        stroke-dasharray="232.48"
+        stroke-dashoffset="232.48"
+      />
+      <path
+        d="M17 42C22.5 31.5 31.5 26.5 42 26.5C52.5 26.5 61.5 31.5 67 42C61.5 52.5 52.5 57.5 42 57.5C31.5 57.5 22.5 52.5 17 42Z"
+        fill="#ffffff"
+        stroke="#000000"
+        stroke-width="3.5"
+      />
+      <circle cx="42" cy="42" r="10.5" fill="#0284c7" />
+      <circle class="eye-pupil" cx="42" cy="42" r="5.5" fill="#090d16" />
+      <circle cx="38.5" cy="38.5" r="2.6" fill="#ffffff" />
+    </svg>
+  </div>
+
+  <!-- ==========================================================================
+       1. AUDIO UNLOCK START OVERLAY
+       ========================================================================== -->
+  <div
+    id="start-overlay"
+    class="fixed inset-0 z-50 flex flex-col items-center justify-center p-6 text-center"
+    style="background: radial-gradient(circle at center, #0e2c38 0%, #040d12 100%);"
+  >
+    <div class="max-w-3xl w-full rounded-3xl p-8 sm:p-12 border-4 border-yellow-300 bg-slate-950/90 shadow-2xl flex flex-col items-center gap-6">
+      <div class="inline-flex items-center gap-3 px-5 py-2 rounded-full bg-yellow-300/20 border-2 border-yellow-300 text-yellow-300 text-lg sm:text-xl font-extrabold">
+        <span>👁️ 眼動追蹤無障礙學習</span>
+        <span>•</span>
+        <span>Eye-Gaze Accessible Learning</span>
+      </div>
+
+      <h1 class="text-4xl sm:text-6xl font-black tracking-tight text-white leading-tight">
+        生物的生命週期：青蛙<br />
+        <span class="text-yellow-300 text-3xl sm:text-5xl">Frog Life Cycle</span>
+      </h1>
+
+      <p class="text-xl sm:text-2xl text-slate-200 font-bold max-w-2xl leading-relaxed">
+        用眼睛注視卡片即可觸發趣味音效、語音朗讀與自動填空！<br />
+        <span class="text-sky-300 text-lg sm:text-xl">Look at any card with your eye cursor to hear sounds, speech &amp; play!</span>
+      </p>
+
+      <button
+        id="btn-start-game"
+        data-gaze="true"
+        data-action="start-game"
+        class="gaze-target mt-2 px-10 py-6 sm:px-14 sm:py-7 rounded-3xl bg-yellow-300 text-slate-950 border-white font-black text-2xl sm:text-4xl shadow-2xl flex flex-col sm:flex-row items-center gap-3"
+        style="background-color: #fde047; color: #050a0e;"
+      >
+        <span>開始遊戲 / Start Game</span>
+        <span class="text-3xl sm:text-4xl">🐸</span>
+      </button>
+
+      <div class="flex flex-wrap justify-center gap-4 mt-2 text-base sm:text-lg text-slate-300 font-semibold">
+        <span>🔊 碰觸即響趣味音效 + 語音朗讀</span>
+        <span>•</span>
+        <span>✨ 2秒靜止自動發光提示</span>
+        <span>•</span>
+        <span>⚙️ 支援自訂凝視時間與高對比度</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       2. TOP STEP-NAVIGATION BAR & PERSISTENT CONTROLS
+       ========================================================================== -->
+  <header
+    id="top-nav-bar"
+    class="sticky top-0 z-40 w-full border-b-4 px-3 py-3 sm:px-6 sm:py-4 shadow-xl"
+    style="background-color: var(--bg-surface); border-color: var(--border-color);"
+  >
+    <div class="max-w-[1650px] mx-auto flex flex-col xl:flex-row items-center justify-between gap-3">
+      <nav aria-label="Game Steps" class="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+        <button
+          id="step-btn-1"
+          data-gaze="true"
+          data-action="goto-step"
+          data-step="1"
+          class="gaze-target px-4 py-3 rounded-2xl font-extrabold text-lg sm:text-xl flex items-center gap-2"
+        >
+          <span class="step-badge">1</span>
+          <span class="step-label" data-zh="步驟 1：認識生命週期" data-en="Step 1: Learn Stages">步驟 1：認識生命週期</span>
+        </button>
+
+        <button
+          id="step-btn-2"
+          data-gaze="true"
+          data-action="goto-step"
+          data-step="2"
+          class="gaze-target px-4 py-3 rounded-2xl font-extrabold text-lg sm:text-xl flex items-center gap-2"
+        >
+          <span class="step-badge">2</span>
+          <span class="step-label" data-zh="步驟 2：填空練習 1" data-en="Step 2: Fill Blank 1">步驟 2：填空練習 1</span>
+        </button>
+
+        <button
+          id="step-btn-3"
+          data-gaze="true"
+          data-action="goto-step"
+          data-step="3"
+          class="gaze-target px-4 py-3 rounded-2xl font-extrabold text-lg sm:text-xl flex items-center gap-2"
+        >
+          <span class="step-badge">3</span>
+          <span class="step-label" data-zh="步驟 3：填空練習 2" data-en="Step 3: Fill Blank 2">步驟 3：填空練習 2</span>
+        </button>
+
+        <button
+          id="step-btn-4"
+          data-gaze="true"
+          data-action="goto-step"
+          data-step="4"
+          class="gaze-target px-4 py-3 rounded-2xl font-extrabold text-lg sm:text-xl flex items-center gap-2"
+        >
+          <span class="step-badge">4</span>
+          <span class="step-label" data-zh="步驟 4：填空練習 3" data-en="Step 4: Fill Blank 3">步驟 4：填空練習 3</span>
+        </button>
+
+        <button
+          id="step-btn-5"
+          data-gaze="true"
+          data-action="goto-step"
+          data-step="5"
+          class="gaze-target px-4 py-3 rounded-2xl font-extrabold text-lg sm:text-xl flex items-center gap-2"
+        >
+          <span class="step-badge">5</span>
+          <span class="step-label" data-zh="步驟 5：填空練習 4" data-en="Step 5: Fill Blank 4">步驟 5：填空練習 4</span>
+        </button>
+      </nav>
+
+      <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+        <button
+          id="btn-replay-audio"
+          data-gaze="true"
+          data-action="replay-audio"
+          class="gaze-target px-4 py-3 rounded-2xl font-extrabold text-lg sm:text-xl flex items-center gap-2"
+        >
+          <span>🔊</span>
+          <span id="replay-btn-text">重播語音 / Replay Audio</span>
+        </button>
+
+        <button
+          id="btn-lang-switch"
+          data-gaze="true"
+          data-action="cycle-lang"
+          class="gaze-target px-4 py-3 rounded-2xl font-extrabold text-lg sm:text-xl flex items-center gap-2"
+        >
+          <span>🌐</span>
+          <span id="lang-btn-text">語言切換：粵語 (繁中) / EN</span>
+        </button>
+
+        <button
+          id="btn-open-settings"
+          data-gaze="true"
+          data-action="open-settings"
+          class="gaze-target px-4 py-3 rounded-2xl font-extrabold text-lg sm:text-xl flex items-center gap-2"
+        >
+          <span>⚙️</span>
+          <span id="settings-btn-text">無障礙設定 / Settings</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==========================================================================
+       3. MAIN INTERACTIVE STAGE AREA
+       ========================================================================== -->
+  <main class="max-w-[1650px] mx-auto px-4 py-6 sm:px-8 sm:py-8 flex flex-col items-center">
+    <section
+      id="prompt-banner"
+      class="w-full max-w-5xl rounded-3xl border-4 px-6 py-4 sm:py-5 mb-6 text-center shadow-lg"
+      style="background-color: var(--bg-surface); border-color: var(--border-color);"
+    >
+      <h2 id="main-prompt-title" class="text-2xl sm:text-4xl font-black leading-snug">
+        步驟 1：認識青蛙的 4 個生命週期階段
+      </h2>
+      <p id="main-prompt-sub" class="text-lg sm:text-2xl font-bold mt-1 opacity-90">
+        用眼睛注視每張卡片，聽聽它們的奇妙音效和語音介紹！
+      </p>
+    </section>
+
+    <div
+      id="feedback-banner"
+      aria-live="polite"
+      class="min-h-[54px] mb-6 px-6 py-2.5 rounded-2xl border-2 text-xl sm:text-2xl font-extrabold flex items-center justify-center gap-3 transition-all duration-200"
+      style="background-color: var(--bg-surface); border-color: var(--accent-color); color: var(--accent-color);"
+    >
+      <span id="feedback-icon">👁️</span>
+      <span id="feedback-text">注視任意卡片即可開始探索 / Gaze at any card to explore</span>
+    </div>
+
+    <!-- ========================================================================
+         VIEW A: PAGE 1 — LEARN THE 4 STAGES OF THE FROG LIFE CYCLE
+         ======================================================================== -->
+    <section id="learn-view" class="w-full flex flex-col items-center">
+      <div
+        id="learn-cards-container"
+        class="w-full flex flex-wrap items-center justify-center gap-4 sm:gap-6 my-2"
+      ></div>
+
+      <div class="mt-8 sm:mt-10 flex flex-col items-center gap-3">
+        <button
+          id="btn-start-quiz"
+          data-gaze="true"
+          data-action="start-quiz"
+          class="gaze-target px-8 py-5 sm:px-12 sm:py-6 rounded-3xl font-black text-2xl sm:text-3xl shadow-2xl flex items-center gap-4"
+          style="background-color: var(--accent-color); color: #050a0e;"
+        >
+          <span id="start-quiz-btn-text">進入填空練習 / Start Fill-in-the-Blank</span>
+          <span class="text-3xl">➡️</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         VIEW B: STEPS 2–5 — FILL-IN-THE-BLANK PHOTO QUESTIONS
+         ======================================================================== -->
+    <section id="quiz-view" class="hidden w-full flex flex-col items-center">
+      <div
+        id="quiz-sequence-container"
+        class="w-full flex flex-wrap items-center justify-center gap-3 sm:gap-5 mb-8"
+      ></div>
+
+      <div class="w-full max-w-4xl flex items-center gap-4 my-2">
+        <div class="h-1 flex-1 rounded-full opacity-40" style="background-color: var(--border-color);"></div>
+        <span id="options-heading" class="text-xl sm:text-2xl font-black px-4 py-1 rounded-xl" style="color: var(--accent-color);">
+          👇 注視下方正確卡片填入空缺 / Gaze at the correct card below
+        </span>
+        <div class="h-1 flex-1 rounded-full opacity-40" style="background-color: var(--border-color);"></div>
+      </div>
+
+      <div
+        id="quiz-options-container"
+        class="w-full flex flex-wrap items-center justify-center gap-8 sm:gap-14 mt-4"
+      ></div>
+
+      <!-- Large dwell-selectable Next Stage button shown upon solving -->
+      <div id="next-stage-wrapper" class="hidden mt-8">
+        <button
+          id="btn-next-stage"
+          data-gaze="true"
+          data-action="next-stage"
+          class="gaze-target px-10 py-5 rounded-3xl font-black text-2xl sm:text-3xl shadow-2xl flex items-center gap-3"
+          style="background-color: var(--success-color); color: #050a0e;"
+        >
+          <span id="next-stage-btn-text">下一關 / Next Stage</span>
+          <span class="text-3xl">➡️</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         VIEW C: CELEBRATORY COMPLETION SCREEN AFTER STEP 5
+         ======================================================================== -->
+    <section
+      id="complete-view"
+      class="hidden w-full max-w-4xl rounded-3xl border-4 p-8 sm:p-12 text-center shadow-2xl flex flex-col items-center gap-6 my-4"
+      style="background-color: var(--bg-surface); border-color: var(--success-color);"
+    >
+      <div class="text-6xl sm:text-7xl">🏆🐸🎉</div>
+      <h2 id="complete-title" class="text-3xl sm:text-5xl font-black" style="color: var(--success-color);">
+        太棒了！你完成了全部青蛙生命週期挑戰！
+      </h2>
+      <p id="complete-sub" class="text-xl sm:text-2xl font-bold leading-relaxed">
+        你已經完全掌握了：蛙卵 (Frogspawn) → 蝌蚪 (Tadpole) → 幼蛙 (Metamorph) → 成蛙 (Adult Frog)！
+      </p>
+
+      <div class="flex flex-wrap justify-center gap-6 mt-4">
+        <button
+          id="btn-play-again"
+          data-gaze="true"
+          data-action="play-again"
+          class="gaze-target px-10 py-6 rounded-3xl font-black text-2xl sm:text-3xl shadow-xl flex items-center gap-3"
+          style="background-color: var(--accent-color); color: #050a0e;"
+        >
+          <span>🔄</span>
+          <span id="play-again-text">再玩一次 / Play Again</span>
+        </button>
+
+        <button
+          id="btn-review-stages"
+          data-gaze="true"
+          data-action="goto-step"
+          data-step="1"
+          class="gaze-target px-10 py-6 rounded-3xl font-black text-2xl sm:text-3xl shadow-xl flex items-center gap-3"
+        >
+          <span>📖</span>
+          <span id="review-stages-text">複習 4 個階段 / Review Stages</span>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==========================================================================
+       4. PERSISTENT ACCESSIBILITY SETTINGS MODAL (SAVED IN LOCALSTORAGE)
+       ========================================================================== -->
+  <div
+    id="settings-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="settings-modal-title"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/85 backdrop-blur-sm overflow-y-auto"
+  >
+    <div
+      class="w-full max-w-4xl rounded-3xl border-4 p-6 sm:p-10 shadow-2xl my-auto flex flex-col gap-6"
+      style="background-color: var(--bg-surface); border-color: var(--accent-color); color: var(--text-primary);"
+    >
+      <div class="flex items-center justify-between gap-4 border-b-2 pb-4" style="border-color: var(--border-color);">
+        <h2 id="settings-modal-title" class="text-2xl sm:text-4xl font-black">
+          ⚙️ 無障礙設定 / Accessibility Settings
+        </h2>
+        <button
+          id="btn-close-settings"
+          data-gaze="true"
+          data-action="close-settings"
+          class="gaze-target px-6 py-3 rounded-2xl font-black text-xl sm:text-2xl"
+          style="background-color: var(--accent-color); color: #050a0e;"
+        >
+          ✕ 關閉 / Close
+        </button>
+      </div>
+
+      <!-- Setting 1: Eye-Gaze Dwell Time (0.5s - 5.0s, step 0.1s) -->
+      <div class="rounded-2xl border-2 p-5 flex flex-col gap-3" style="background-color: var(--bg-card); border-color: var(--border-color);">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label for="dwell-slider" class="text-xl sm:text-2xl font-extrabold">
+            ⏱️ 凝視停留時間 / Dwell Time:
+          </label>
+          <span id="dwell-value-display" class="text-2xl sm:text-3xl font-black px-4 py-1 rounded-xl" style="background-color: var(--accent-color); color: #050a0e;">
+            1.5s
+          </span>
+        </div>
+
+        <input
+          id="dwell-slider"
+          type="range"
+          min="0.5"
+          max="5.0"
+          step="0.1"
+          value="1.5"
+          class="w-full"
+        />
+
+        <div class="flex flex-wrap gap-3 mt-1">
+          <button data-gaze="true" data-action="set-dwell" data-val="0.5" class="gaze-target px-4 py-2.5 rounded-xl font-bold text-lg">0.5s (快速)</button>
+          <button data-gaze="true" data-action="set-dwell" data-val="1.0" class="gaze-target px-4 py-2.5 rounded-xl font-bold text-lg">1.0s</button>
+          <button data-gaze="true" data-action="set-dwell" data-val="1.5" class="gaze-target px-4 py-2.5 rounded-xl font-bold text-lg">1.5s (預設)</button>
+          <button data-gaze="true" data-action="set-dwell" data-val="2.5" class="gaze-target px-4 py-2.5 rounded-xl font-bold text-lg">2.5s</button>
+          <button data-gaze="true" data-action="set-dwell" data-val="4.0" class="gaze-target px-4 py-2.5 rounded-xl font-bold text-lg">4.0s (穩健)</button>
+        </div>
+      </div>
+
+      <!-- Setting 2: Color & High-Contrast Modes -->
+      <div class="rounded-2xl border-2 p-5 flex flex-col gap-3" style="background-color: var(--bg-card); border-color: var(--border-color);">
+        <div class="text-xl sm:text-2xl font-extrabold">
+          🎨 色彩與高對比模式 / Color &amp; Contrast Mode:
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <button
+            data-gaze="true"
+            data-action="set-theme"
+            data-theme="natural"
+            class="gaze-target p-4 rounded-2xl font-extrabold text-lg text-center"
+          >
+            🌿 原始寫實模式<br /><span class="text-sm opacity-85">Original Realistic</span>
+          </button>
+
+          <button
+            data-gaze="true"
+            data-action="set-theme"
+            data-theme="hc-yellow"
+            class="gaze-target p-4 rounded-2xl font-extrabold text-lg text-center"
+            style="background-color: #000000; color: #ffea00; border-color: #ffea00;"
+          >
+            ⚡ 高對比黑底黃框<br /><span class="text-sm">Yellow on Black</span>
+          </button>
+
+          <button
+            data-gaze="true"
+            data-action="set-theme"
+            data-theme="hc-blue"
+            class="gaze-target p-4 rounded-2xl font-extrabold text-lg text-center"
+            style="background-color: #081433; color: #ffffff; border-color: #ffffff;"
+          >
+            🌊 深藍底白框<br /><span class="text-sm">White on Navy</span>
+          </button>
+
+          <button
+            data-gaze="true"
+            data-action="set-theme"
+            data-theme="hc-white"
+            class="gaze-target p-4 rounded-2xl font-extrabold text-lg text-center"
+            style="background-color: #ffffff; color: #090d16; border-color: #090d16;"
+          >
+            ☀️ 白底黑框<br /><span class="text-sm">Black on White</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Setting 3: Object Size Scale (100% - 220%) -->
+      <div class="rounded-2xl border-2 p-5 flex flex-col gap-3" style="background-color: var(--bg-card); border-color: var(--border-color);">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label for="scale-slider" class="text-xl sm:text-2xl font-extrabold">
+            🔍 物件大小 / Object Size Scale:
+          </label>
+          <span id="scale-value-display" class="text-2xl sm:text-3xl font-black px-4 py-1 rounded-xl" style="background-color: var(--accent-color); color: #050a0e;">
+            100%
+          </span>
+        </div>
+
+        <input
+          id="scale-slider"
+          type="range"
+          min="100"
+          max="220"
+          step="10"
+          value="100"
+          class="w-full"
+        />
+
+        <div class="flex flex-wrap gap-3 mt-1">
+          <button data-gaze="true" data-action="set-scale" data-val="100" class="gaze-target px-4 py-2.5 rounded-xl font-bold text-lg">小 100%</button>
+          <button data-gaze="true" data-action="set-scale" data-val="125" class="gaze-target px-4 py-2.5 rounded-xl font-bold text-lg">中 125%</button>
+          <button data-gaze="true" data-action="set-scale" data-val="150" class="gaze-target px-4 py-2.5 rounded-xl font-bold text-lg">大 150%</button>
+          <button data-gaze="true" data-action="set-scale" data-val="180" class="gaze-target px-4 py-2.5 rounded-xl font-bold text-lg">特大 180%</button>
+          <button data-gaze="true" data-action="set-scale" data-val="220" class="gaze-target px-4 py-2.5 rounded-xl font-bold text-lg">超大 220%</button>
+        </div>
+      </div>
+
+      <!-- Setting 4: Cantonese Voice Selector (zh-HK / yue-HK) -->
+      <div class="rounded-2xl border-2 p-5 flex flex-col gap-3" style="background-color: var(--bg-card); border-color: var(--border-color);">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xl sm:text-2xl font-extrabold">
+            🗣️ 粵語語音選擇 / Cantonese Voice (zh-HK):
+          </span>
+          <span id="cantonese-voice-display" class="text-lg sm:text-xl font-black px-4 py-1.5 rounded-xl" style="background-color: var(--accent-color); color: #050a0e;">
+            偵測中... / Detecting...
+          </span>
+        </div>
+        <div class="flex flex-wrap gap-3 mt-1">
+          <button data-gaze="true" data-action="cycle-voice" class="gaze-target px-5 py-3 rounded-xl font-extrabold text-lg">
+            🔄 切換粵語聲線 / Switch Cantonese Voice
+          </button>
+          <button data-gaze="true" data-action="test-voice" class="gaze-target px-5 py-3 rounded-xl font-extrabold text-lg">
+            🔊 試聽粵語發音 / Test Cantonese Voice
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       JAVASCRIPT: PHOTOREALISTIC SVG ART, WEB AUDIO SYNTH, TTS & EYE-GAZE ENGINE
+       ========================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* ------------------------------------------------------------------------
+         1. STAGE DEFINITIONS & PHOTOREALISTIC MULTI-LAYERED SVG ARTWORK
+         ------------------------------------------------------------------------ */
+      const STAGES = [
+        {
+          id: 'frogspawn',
+          order: 1,
+          zhName: '蛙卵',
+          enName: 'Frogspawn',
+          zhDesc: '第1階段，蛙卵。透明啫喱狀嘅卵團浮喺水草中間，入面有黑色嘅小胚胎。',
+          enDesc: 'Stage 1, Frogspawn. Translucent jelly-like eggs floating in pond water with dark developing embryos inside.',
+          svg: `
+            <svg class="stage-artwork-svg w-full h-full rounded-2xl" viewBox="0 0 320 230" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <radialGradient id="pondBg1" cx="45%" cy="35%" r="75%">
+                  <stop offset="0%" stop-color="#174e5e"/>
+                  <stop offset="55%" stop-color="#0b2d38"/>
+                  <stop offset="100%" stop-color="#04151c"/>
+                </radialGradient>
+                <radialGradient id="jellyEgg" cx="35%" cy="30%" r="65%">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.72"/>
+                  <stop offset="40%" stop-color="#bae6fd" stop-opacity="0.36"/>
+                  <stop offset="82%" stop-color="#38bdf8" stop-opacity="0.22"/>
+                  <stop offset="100%" stop-color="#e0f2fe" stop-opacity="0.68"/>
+                </radialGradient>
+                <radialGradient id="embryoCore" cx="35%" cy="32%" r="65%">
+                  <stop offset="0%" stop-color="#475569"/>
+                  <stop offset="45%" stop-color="#1e293b"/>
+                  <stop offset="100%" stop-color="#020617"/>
+                </radialGradient>
+              </defs>
+              <rect width="320" height="230" fill="url(#pondBg1)"/>
+              <path d="M-10 210 Q75 150 145 225" stroke="#15803d" stroke-width="14" fill="none" opacity="0.55" stroke-linecap="round"/>
+              <path d="M185 230 Q235 130 330 165" stroke="#166534" stroke-width="16" fill="none" opacity="0.5" stroke-linecap="round"/>
+              <path d="M35 230 Q120 110 265 215" stroke="#22c55e" stroke-width="8" fill="none" opacity="0.32" stroke-linecap="round"/>
+              <ellipse cx="160" cy="118" rx="115" ry="82" fill="#7dd3fc" opacity="0.14"/>
+              ${[
+                [108, 86, 30, 11], [156, 76, 32, 12], [206, 92, 29, 10],
+                [88, 130, 31, 11], [138, 122, 34, 13], [188, 126, 32, 12],
+                [230, 134, 27, 10], [116, 164, 29, 11], [166, 166, 31, 11],
+                [208, 164, 26, 9]
+              ].map(([cx, cy, r, er]) => `
+                <g>
+                  <circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#jellyEgg)" stroke="#bae6fd" stroke-width="1.3" stroke-opacity="0.7"/>
+                  <ellipse cx="${cx + 1}" cy="${cy + 2}" rx="${er}" ry="${er * 0.88}" fill="url(#embryoCore)"/>
+                  <ellipse cx="${cx - r * 0.34}" cy="${cy - r * 0.34}" rx="${r * 0.24}" ry="${r * 0.14}" transform="rotate(-32 ${cx - r * 0.34} ${cy - r * 0.34})" fill="#ffffff" opacity="0.88"/>
+                  <circle cx="${cx - er * 0.3}" cy="${cy - er * 0.3}" r="${er * 0.22}" fill="#94a3b8" opacity="0.6"/>
+                </g>
+              `).join('')}
+            </svg>
+          `
+        },
+        {
+          id: 'tadpole',
+          order: 2,
+          zhName: '蝌蚪',
+          enName: 'Tadpole',
+          zhDesc: '第2階段，蝌蚪。啱啱孵化出嚟嘅小蝌蚪喺水入面擺動長尾巴游水，用鰓呼吸。',
+          enDesc: 'Stage 2, Tadpole. A newly hatched aquatic tadpole with a long translucent tail fin swimming in the water.',
+          svg: `
+            <svg class="stage-artwork-svg w-full h-full rounded-2xl" viewBox="0 0 320 230" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="waterGrad2" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#0e4f5c"/>
+                  <stop offset="100%" stop-color="#051c24"/>
+                </linearGradient>
+                <radialGradient id="tadpoleBody" cx="38%" cy="35%" r="65%">
+                  <stop offset="0%" stop-color="#85683f"/>
+                  <stop offset="50%" stop-color="#4a3b22"/>
+                  <stop offset="100%" stop-color="#1f1a10"/>
+                </radialGradient>
+                <linearGradient id="tailFin" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#a38b59" stop-opacity="0.72"/>
+                  <stop offset="60%" stop-color="#d6c596" stop-opacity="0.38"/>
+                  <stop offset="100%" stop-color="#fef08a" stop-opacity="0.14"/>
+                </linearGradient>
+              </defs>
+              <rect width="320" height="230" fill="url(#waterGrad2)"/>
+              <circle cx="52" cy="52" r="7" fill="none" stroke="#7dd3fc" stroke-width="1.6" opacity="0.45"/>
+              <circle cx="268" cy="46" r="10" fill="none" stroke="#7dd3fc" stroke-width="1.6" opacity="0.4"/>
+              <circle cx="248" cy="70" r="5" fill="#bae6fd" opacity="0.35"/>
+              <path d="M132 104 C178 74, 232 76, 294 114 C244 148, 184 152, 132 134 Z" fill="url(#tailFin)" stroke="#fde68a" stroke-width="1.2" stroke-opacity="0.45"/>
+              <path d="M128 119 C176 106, 228 109, 286 114" stroke="#5c4928" stroke-width="9" stroke-linecap="round" fill="none"/>
+              <path d="M128 118 C176 106, 228 109, 282 114" stroke="#b59b67" stroke-width="3.2" stroke-linecap="round" fill="none" opacity="0.75"/>
+              <ellipse cx="96" cy="118" rx="48" ry="33" fill="url(#tadpoleBody)" stroke="#a38b59" stroke-width="1.6"/>
+              <circle cx="82" cy="108" r="2.5" fill="#fde047" opacity="0.55"/>
+              <circle cx="106" cy="103" r="3" fill="#fde047" opacity="0.45"/>
+              <circle cx="116" cy="124" r="2.5" fill="#fef08a" opacity="0.5"/>
+              <circle cx="92" cy="132" r="2.2" fill="#fde047" opacity="0.45"/>
+              <path d="M64 102 Q96 88 128 102" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" fill="none" opacity="0.48"/>
+              <circle cx="72" cy="107" r="9.5" fill="#eab308" stroke="#1c1917" stroke-width="2"/>
+              <circle cx="71" cy="107" r="5" fill="#090d16"/>
+              <circle cx="68.5" cy="104.5" r="2.3" fill="#ffffff"/>
+              <path d="M49 121 Q55 125 61 122" stroke="#1c1917" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+            </svg>
+          `
+        },
+        {
+          id: 'metamorph',
+          order: 3,
+          zhName: '幼蛙',
+          enName: 'Metamorph',
+          zhDesc: '第3階段，幼蛙。生出咗後腳同前腳，尾巴慢慢變短，準備爬上陸地。',
+          enDesc: 'Stage 3, Metamorph. Both hind and front legs have grown while its tail shrinks as it prepares for land.',
+          svg: `
+            <svg class="stage-artwork-svg w-full h-full rounded-2xl" viewBox="0 0 320 230" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="pondWater3" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#0f4c5c"/>
+                  <stop offset="100%" stop-color="#062129"/>
+                </linearGradient>
+                <radialGradient id="frogletSkin" cx="40%" cy="30%" r="70%">
+                  <stop offset="0%" stop-color="#84cc16"/>
+                  <stop offset="55%" stop-color="#4d7c0f"/>
+                  <stop offset="100%" stop-color="#1a2e05"/>
+                </radialGradient>
+              </defs>
+              <rect width="320" height="230" fill="url(#pondWater3)"/>
+              <ellipse cx="155" cy="176" rx="135" ry="38" fill="#15803d" stroke="#4ade80" stroke-width="2"/>
+              <path d="M155 176 L275 162 L265 186 Z" fill="#062129"/>
+              <path d="M192 142 C232 142, 265 154, 282 166 C255 174, 218 168, 188 156 Z" fill="#65a30d" opacity="0.88" stroke="#bef264" stroke-width="1.2"/>
+              <path d="M174 146 C206 130, 218 164, 186 172 L212 177" stroke="#3f6212" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+              <path d="M174 146 C206 130, 218 164, 186 172 L212 177" stroke="#84cc16" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+              <path d="M116 138 L102 172 L86 175" stroke="#4d7c0f" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+              <path d="M116 138 L102 172 L86 175" stroke="#a3e635" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+              <ellipse cx="145" cy="130" rx="54" ry="34" transform="rotate(-14 145 130)" fill="url(#frogletSkin)" stroke="#bef264" stroke-width="1.5"/>
+              <path d="M98 140 Q142 162 184 146" stroke="#ecfccb" stroke-width="7" stroke-linecap="round" fill="none" opacity="0.7"/>
+              <circle cx="146" cy="118" r="5" fill="#1a2e05" opacity="0.65"/>
+              <circle cx="168" cy="126" r="6" fill="#1a2e05" opacity="0.6"/>
+              <circle cx="128" cy="126" r="4" fill="#1a2e05" opacity="0.55"/>
+              <circle cx="106" cy="96" r="14" fill="#65a30d" stroke="#bef264" stroke-width="1.5"/>
+              <circle cx="106" cy="96" r="9.5" fill="#facc15"/>
+              <ellipse cx="106" cy="96" rx="6.5" ry="4" fill="#090d16"/>
+              <circle cx="103" cy="93.5" r="2.5" fill="#ffffff"/>
+              <path d="M84 118 Q105 125 124 117" stroke="#1a2e05" stroke-width="2.8" stroke-linecap="round" fill="none"/>
+            </svg>
+          `
+        },
+        {
+          id: 'adult',
+          order: 4,
+          zhName: '成蛙',
+          enName: 'Adult Frog',
+          zhDesc: '第4階段，成蛙。尾巴完全消失，強壯嘅後腳可以跳躍同游水，用肺同皮膚呼吸。',
+          enDesc: 'Stage 4, Adult Frog. Fully grown with strong leaping legs, golden eyes, and no tail, living on land and water.',
+          svg: `
+            <svg class="stage-artwork-svg w-full h-full rounded-2xl" viewBox="0 0 320 230" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <radialGradient id="adultBackdrop" cx="50%" cy="35%" r="75%">
+                  <stop offset="0%" stop-color="#134e4a"/>
+                  <stop offset="65%" stop-color="#062c2b"/>
+                  <stop offset="100%" stop-color="#021414"/>
+                </radialGradient>
+                <radialGradient id="adultFrogGrad" cx="38%" cy="28%" r="72%">
+                  <stop offset="0%" stop-color="#4ade80"/>
+                  <stop offset="48%" stop-color="#16a34a"/>
+                  <stop offset="100%" stop-color="#14532d"/>
+                </radialGradient>
+              </defs>
+              <rect width="320" height="230" fill="url(#adultBackdrop)"/>
+              <ellipse cx="160" cy="194" rx="146" ry="30" fill="#15803d" stroke="#86efac" stroke-width="2.5"/>
+              <path d="M196 144 C248 118, 258 178, 206 184 L244 190" stroke="#14532d" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+              <path d="M196 144 C248 118, 258 178, 206 184 L244 190" stroke="#22c55e" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+              <ellipse cx="158" cy="134" rx="64" ry="44" transform="rotate(-18 158 134)" fill="url(#adultFrogGrad)" stroke="#86efac" stroke-width="1.8"/>
+              <path d="M96 134 C112 168, 165 174, 198 152 C164 156, 122 148, 96 134 Z" fill="#fef9c3" opacity="0.88"/>
+              <path d="M114 102 Q164 96 212 126" stroke="#bbf7d0" stroke-width="4" stroke-linecap="round" fill="none" opacity="0.7"/>
+              <ellipse cx="154" cy="116" rx="8" ry="6" fill="#052e16" opacity="0.7"/>
+              <ellipse cx="182" cy="126" rx="9" ry="6.5" fill="#052e16" opacity="0.7"/>
+              <ellipse cx="136" cy="128" rx="6.5" ry="5" fill="#052e06" opacity="0.65"/>
+              <path d="M124 138 L108 184 L88 188" stroke="#15803d" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+              <path d="M124 138 L108 184 L88 188" stroke="#4ade80" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+              <path d="M148 144 L138 188 L118 192" stroke="#166534" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+              <path d="M148 144 L138 188 L118 192" stroke="#4ade80" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+              <circle cx="134" cy="84" r="14" fill="#16a34a" stroke="#86efac" stroke-width="1.5"/>
+              <circle cx="134" cy="84" r="9.5" fill="#facc15"/>
+              <ellipse cx="134" cy="84" rx="6.5" ry="3.8" fill="#090d16"/>
+              <circle cx="104" cy="88" r="17" fill="#16a34a" stroke="#86efac" stroke-width="2"/>
+              <circle cx="104" cy="88" r="12" fill="#facc15"/>
+              <ellipse cx="104" cy="88" rx="8" ry="4.5" fill="#090d16"/>
+              <circle cx="100" cy="85" r="3" fill="#ffffff"/>
+              <circle cx="132" cy="110" r="8.5" fill="#15803d" stroke="#86efac" stroke-width="1.5"/>
+              <path d="M78 114 Q104 124 126 114" stroke="#052e16" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+            </svg>
+          `
+        }
+      ];
+      /* 4 Progressive Quiz Rounds (Steps 2, 3, 4, 5): Tadpole -> Metamorph -> Frogspawn -> Adult Frog */
+      const QUIZ_ROUNDS = [
+        { step: 2, missingIndex: 1, distractorIndex: 3 },
+        { step: 3, missingIndex: 2, distractorIndex: 0 },
+        { step: 4, missingIndex: 0, distractorIndex: 2 },
+        { step: 5, missingIndex: 3, distractorIndex: 1 }
+      ];
+
+      /* ------------------------------------------------------------------------
+         2. APPLICATION STATE & PERSISTENT SETTINGS (LOCALSTORAGE)
+         ------------------------------------------------------------------------ */
+      const STORAGE_KEY = 'frog_eyegaze_settings_v3_zh_hk';
+
+      const defaultSettings = {
+        dwellTimeSec: 1.5,
+        theme: 'natural', // 'natural' | 'hc-yellow' | 'hc-blue' | 'hc-white'
+        accentColor: '#fde047',
+        cardScale: 1.0,
+        langMode: 'bilingual', // 'bilingual' (粵語繁中 + English) | 'zh' (粵語繁中) | 'en' (English)
+        preferredCantoneseVoiceURI: ''
+      };
+
+      let settings = { ...defaultSettings };
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          settings = { ...defaultSettings, ...JSON.parse(saved) };
+        }
+      } catch (e) {
+        console.warn('Could not read localStorage settings:', e);
+      }
+
+      function saveSettings() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+        } catch (e) {
+          console.warn('Could not save localStorage settings:', e);
+        }
+      }
+
+      const appState = {
+        started: false,
+        currentStep: 1,
+        exploredStages: new Set(),
+        completedSteps: new Set(),
+        roundOptionsOrder: {},
+        roundSolved: false,
+        isAnimatingFlight: false,
+        autoAdvanceTimer: null,
+        settingsOpen: false,
+
+        /* Eye-Gaze Tracking & Dwell State */
+        pointerX: -200,
+        pointerY: -200,
+        currentGazeEl: null,
+        gazeStartTime: 0,
+        dwellTriggeredForEl: null,
+        intersectionSoundPlayedForEl: null, // Per-entry lock: weird sound plays ONLY once on intersection entry
+
+        /* 2-Second Idle Hint Tracking */
+        lastInteractionTime: performance.now(),
+        idleHintActive: false,
+        lastIdleSpeechTime: 0
+      };
+
+      /* ------------------------------------------------------------------------
+         3. WEB AUDIO API WEIRD SOUND EFFECTS (ON INTERSECTION ONLY) & TTS (zh-TW)
+         ------------------------------------------------------------------------ */
+      let audioCtx = null;
+
+      function ensureAudioContext() {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            audioCtx = new AudioContextClass();
+          }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+      }
+
+      /**
+       * Plays a distinct, quirky Web Audio sound effect ONLY when the eye cursor
+       * first intersects a stage card (frogspawn, tadpole, metamorph, or adult).
+       */
+      function playStageIntersectionWeirdSound(stageId) {
+        try {
+          ensureAudioContext();
+          if (!audioCtx) return;
+          const now = audioCtx.currentTime;
+
+          if (stageId === 'frogspawn') {
+            // Quirky jelly bubble cluster bloop-pop sequence
+            const bubbleFreqs = [340, 490, 660, 880];
+            bubbleFreqs.forEach((freq, i) => {
+              const start = now + i * 0.065;
+              const osc = audioCtx.createOscillator();
+              const gain = audioCtx.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(freq * 0.75, start);
+              osc.frequency.exponentialRampToValueAtTime(freq * 1.45, start + 0.09);
+
+              gain.gain.setValueAtTime(0.001, start);
+              gain.gain.linearRampToValueAtTime(0.16, start + 0.015);
+              gain.gain.exponentialRampToValueAtTime(0.001, start + 0.11);
+
+              osc.connect(gain);
+              gain.connect(audioCtx.destination);
+              osc.start(start);
+              osc.stop(start + 0.12);
+            });
+          } else if (stageId === 'tadpole') {
+            // Wobbly underwater tail-whip boing
+            const osc = audioCtx.createOscillator();
+            const lfo = audioCtx.createOscillator();
+            const lfoGain = audioCtx.createGain();
+            const mainGain = audioCtx.createGain();
+
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(240, now);
+            osc.frequency.exponentialRampToValueAtTime(620, now + 0.22);
+            osc.frequency.exponentialRampToValueAtTime(360, now + 0.38);
+
+            lfo.type = 'sine';
+            lfo.frequency.setValueAtTime(24, now);
+            lfoGain.gain.setValueAtTime(48, now);
+
+            mainGain.gain.setValueAtTime(0.001, now);
+            mainGain.gain.linearRampToValueAtTime(0.2, now + 0.03);
+            mainGain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+
+            lfo.connect(lfoGain);
+            lfoGain.connect(osc.frequency);
+            osc.connect(mainGain);
+            mainGain.connect(audioCtx.destination);
+
+            osc.start(now);
+            lfo.start(now);
+            osc.stop(now + 0.42);
+            lfo.stop(now + 0.42);
+          } else if (stageId === 'metamorph') {
+            // Cartoon elastic leg-sprout spring boing
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(190, now);
+            osc.frequency.exponentialRampToValueAtTime(740, now + 0.16);
+            osc.frequency.exponentialRampToValueAtTime(310, now + 0.28);
+            osc.frequency.exponentialRampToValueAtTime(860, now + 0.42);
+
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.setValueAtTime(900, now);
+            filter.Q.setValueAtTime(3.5, now);
+
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.18, now + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.46);
+          } else if (stageId === 'adult') {
+            // Comedic electronic frog "rib-bit" croak
+            [0, 0.17].forEach((offset, idx) => {
+              const start = now + offset;
+              const osc = audioCtx.createOscillator();
+              const filter = audioCtx.createBiquadFilter();
+              const gain = audioCtx.createGain();
+
+              osc.type = 'sawtooth';
+              osc.frequency.setValueAtTime(idx === 0 ? 145 : 175, start);
+              osc.frequency.exponentialRampToValueAtTime(idx === 0 ? 290 : 420, start + 0.12);
+
+              filter.type = 'bandpass';
+              filter.frequency.setValueAtTime(650, start);
+              filter.frequency.exponentialRampToValueAtTime(1450, start + 0.12);
+              filter.Q.setValueAtTime(4.2, start);
+
+              gain.gain.setValueAtTime(0.001, start);
+              gain.gain.linearRampToValueAtTime(0.22, start + 0.02);
+              gain.gain.exponentialRampToValueAtTime(0.001, start + 0.14);
+
+              osc.connect(filter);
+              filter.connect(gain);
+              gain.connect(audioCtx.destination);
+              osc.start(start);
+              osc.stop(start + 0.15);
+            });
+          }
+        } catch (err) {
+          console.warn('Web Audio playback skipped:', err);
+        }
+      }
+
+      /**
+       * Active Cantonese (zh-HK / yue-HK) SpeechSynthesis Voice Detection & Selection
+       */
+      let availableVoices = [];
+      let cantoneseVoices = [];
+      let selectedCantoneseVoice = null;
+      let selectedEnglishVoice = null;
+
+      function refreshSpeechVoices() {
+        if (!('speechSynthesis' in window)) return;
+        availableVoices = window.speechSynthesis.getVoices() || [];
+
+        const cantoneseKeywords = [
+          'cantonese', 'sin-ji', 'sinji', 'hong kong', 'hongkong',
+          'hiugaai', 'hiumaan', 'wanlung', '粵語', '廣東話', '香港'
+        ];
+
+        cantoneseVoices = availableVoices.filter((v) => {
+          const langLower = (v.lang || '').toLowerCase();
+          const nameLower = (v.name || '').toLowerCase();
+          const isZhHk = langLower === 'zh-hk' || langLower.startsWith('zh-hk') || langLower.startsWith('yue');
+          const matchesKeyword = cantoneseKeywords.some((kw) => nameLower.includes(kw));
+          return isZhHk || matchesKeyword;
+        });
+
+        // Fallback to any zh voice only if browser has zero zh-HK/yue voices installed
+        if (cantoneseVoices.length === 0) {
+          cantoneseVoices = availableVoices.filter((v) => (v.lang || '').toLowerCase().startsWith('zh'));
+        }
+
+        if (cantoneseVoices.length > 0) {
+          const savedMatch = cantoneseVoices.find((v) => v.voiceURI === settings.preferredCantoneseVoiceURI);
+          selectedCantoneseVoice = savedMatch || cantoneseVoices[0];
+          settings.preferredCantoneseVoiceURI = selectedCantoneseVoice.voiceURI;
+        } else {
+          selectedCantoneseVoice = null;
+        }
+
+        selectedEnglishVoice =
+          availableVoices.find((v) => (v.lang || '').toLowerCase() === 'en-us') ||
+          availableVoices.find((v) => (v.lang || '').toLowerCase().startsWith('en')) ||
+          null;
+
+        updateCantoneseVoiceDisplay();
+      }
+
+      function updateCantoneseVoiceDisplay() {
+        const displayEl = document.getElementById('cantonese-voice-display');
+        if (!displayEl) return;
+        if (selectedCantoneseVoice) {
+          displayEl.textContent = `${selectedCantoneseVoice.name} (${selectedCantoneseVoice.lang})`;
+        } else {
+          displayEl.textContent = '預設粵語 (zh-HK) / Default zh-HK';
+        }
+      }
+
+      if ('speechSynthesis' in window) {
+        refreshSpeechVoices();
+        window.speechSynthesis.onvoiceschanged = refreshSpeechVoices;
+      }
+
+      /**
+       * Safe Speech Synthesis helper prioritizing Hong Kong Cantonese (zh-HK) and English (en-US).
+       * Always cancels prior speech before queuing new utterances so speech never overlaps.
+       */
+      function speakUtteranceSequence(items, onEndCallback) {
+        if (!('speechSynthesis' in window)) {
+          if (typeof onEndCallback === 'function') setTimeout(onEndCallback, 1200);
+          return;
+        }
+        try {
+          if (availableVoices.length === 0) {
+            refreshSpeechVoices();
+          }
+          window.speechSynthesis.cancel();
+          const validItems = items.filter((item) => item && item.text);
+          if (validItems.length === 0) {
+            if (typeof onEndCallback === 'function') onEndCallback();
+            return;
+          }
+
+          validItems.forEach((item, index) => {
+            const utter = new SpeechSynthesisUtterance(item.text);
+            const targetLang = item.lang || 'zh-HK';
+            utter.lang = targetLang;
+            if (targetLang === 'zh-HK' && selectedCantoneseVoice) {
+              utter.voice = selectedCantoneseVoice;
+            } else if (targetLang.startsWith('en') && selectedEnglishVoice) {
+              utter.voice = selectedEnglishVoice;
+            }
+            utter.rate = item.rate || 0.95;
+            utter.pitch = item.pitch || 1.04;
+            if (index === validItems.length - 1 && typeof onEndCallback === 'function') {
+              utter.onend = onEndCallback;
+              utter.onerror = onEndCallback;
+            }
+            window.speechSynthesis.speak(utter);
+          });
+        } catch (e) {
+          console.warn('Speech synthesis error:', e);
+          if (typeof onEndCallback === 'function') setTimeout(onEndCallback, 1200);
+        }
+      }
+
+      function speakBilingual(zhText, enText, onEndCallback) {
+        if (settings.langMode === 'zh') {
+          speakUtteranceSequence([{ text: zhText, lang: 'zh-HK' }], onEndCallback);
+        } else if (settings.langMode === 'en') {
+          speakUtteranceSequence([{ text: enText, lang: 'en-US' }], onEndCallback);
+        } else {
+          speakUtteranceSequence(
+            [
+              { text: zhText, lang: 'zh-HK' },
+              { text: enText, lang: 'en-US' }
+            ],
+            onEndCallback
+          );
+        }
+      }
+
+      /* ------------------------------------------------------------------------
+         4. APPLY THEME, SCALE & LANGUAGE UI UPDATES
+         ------------------------------------------------------------------------ */
+      /**
+       * Namespaces SVG <defs> gradient IDs per rendered card instance so hidden views
+       * or cloned flying cards never suffer duplicate-ID color/gradient mismatches.
+       */
+      function renderUniqueStageSvg(stage, instanceKey) {
+        return stage.svg
+          .replace(/id="([a-zA-Z0-9_-]+)"/g, `id="$1-${instanceKey}"`)
+          .replace(/url\(#([a-zA-Z0-9_-]+)\)/g, `url(#$1-${instanceKey})`);
+      }
+
+      /**
+       * Unified stage card markup used identically across Page 1 (Learn),
+       * Steps 2–5 (Sequence), Steps 2–5 (Options), and the Filled Target Slot
+       * so photo, color, border, badge, and typography are 100% identical everywhere.
+       */
+      function buildConsistentStageCardInner(stage, instanceKey, topRightIcon) {
+        return `
+          <div class="w-full flex items-center justify-between mb-2">
+            <span class="px-3.5 py-1 rounded-full text-lg sm:text-xl font-black" style="background-color: var(--accent-color); color: #050a0e;">
+              ${stage.order}
+            </span>
+            <span class="stage-status-icon text-2xl" aria-hidden="true">${topRightIcon}</span>
+          </div>
+          <div class="w-full aspect-[320/230] rounded-2xl overflow-hidden border-2 mb-3" style="border-color: var(--border-color);">
+            ${renderUniqueStageSvg(stage, instanceKey)}
+          </div>
+          <div class="text-2xl sm:text-3xl font-black leading-tight" style="color: var(--text-primary);">
+            ${settings.langMode === 'en' ? stage.enName : stage.zhName}
+          </div>
+          ${
+            settings.langMode === 'bilingual'
+              ? `<div class="text-xl sm:text-2xl font-extrabold mt-1" style="color: var(--accent-color);">${stage.enName}</div>`
+              : ''
+          }
+        `;
+      }
+
+      function applyVisualSettings() {
+        document.body.classList.remove('theme-hc-yellow', 'theme-hc-blue', 'theme-hc-white');
+        if (settings.theme === 'hc-yellow') {
+          document.body.classList.add('theme-hc-yellow');
+        } else if (settings.theme === 'hc-blue') {
+          document.body.classList.add('theme-hc-blue');
+        } else if (settings.theme === 'hc-white') {
+          document.body.classList.add('theme-hc-white');
+        }
+
+        document.documentElement.style.setProperty('--accent-color', settings.accentColor);
+        document.documentElement.style.setProperty('--card-scale', settings.cardScale.toString());
+
+        const dwellDisplay = document.getElementById('dwell-value-display');
+        const dwellSlider = document.getElementById('dwell-slider');
+        if (dwellDisplay) dwellDisplay.textContent = `${Number(settings.dwellTimeSec).toFixed(1)}s`;
+        if (dwellSlider) dwellSlider.value = settings.dwellTimeSec;
+
+        const pct = Math.round(settings.cardScale * 100);
+        const scaleDisplay = document.getElementById('scale-value-display');
+        const scaleSlider = document.getElementById('scale-slider');
+        if (scaleDisplay) scaleDisplay.textContent = `${pct}%`;
+        if (scaleSlider) scaleSlider.value = pct;
+
+        const langBtnText = document.getElementById('lang-btn-text');
+        if (langBtnText) {
+          if (settings.langMode === 'zh') langBtnText.textContent = '語言：粵語 (繁中)';
+          else if (settings.langMode === 'en') langBtnText.textContent = 'Language: English';
+          else langBtnText.textContent = '語言切換：粵語 (繁中) / EN';
+        }
+
+        updateCantoneseVoiceDisplay();
+      }
+
+      function formatLabel(zh, en) {
+        if (settings.langMode === 'zh') return zh;
+        if (settings.langMode === 'en') return en;
+        return `${zh} / ${en}`;
+      }
+
+      function setFeedback(icon, zhText, enText) {
+        document.getElementById('feedback-icon').textContent = icon;
+        document.getElementById('feedback-text').textContent = formatLabel(zhText, enText);
+      }
+
+      /* ------------------------------------------------------------------------
+         5. RENDER TOP NAVIGATION & CURRENT STEP VIEW
+         ------------------------------------------------------------------------ */
+      function updateTopNavUI() {
+        for (let s = 1; s <= 5; s++) {
+          const btn = document.getElementById(`step-btn-${s}`);
+          if (!btn) continue;
+          const isCurrent = appState.currentStep === s;
+          const isDone = appState.completedSteps.has(s);
+          const badge = btn.querySelector('.step-badge');
+          const label = btn.querySelector('.step-label');
+
+          if (badge) {
+            badge.textContent = isDone ? '✅' : `${s}`;
+          }
+          if (label) {
+            label.textContent = formatLabel(label.dataset.zh, label.dataset.en);
+          }
+
+          if (isCurrent) {
+            btn.style.backgroundColor = 'var(--accent-color)';
+            btn.style.color = '#050a0e';
+          } else {
+            btn.style.backgroundColor = 'var(--bg-card)';
+            btn.style.color = 'var(--text-primary)';
+          }
+        }
+      }
+
+      function renderLearnView() {
+        document.getElementById('learn-view').classList.remove('hidden');
+        document.getElementById('quiz-view').classList.add('hidden');
+        document.getElementById('complete-view').classList.add('hidden');
+
+        document.getElementById('main-prompt-title').textContent = formatLabel(
+          '步驟 1：認識青蛙的 4 個生命週期階段',
+          'Step 1: Explore the 4 Stages of the Frog Life Cycle'
+        );
+        document.getElementById('main-prompt-sub').textContent = formatLabel(
+          '用眼睛注視每張卡片，碰觸時會發出趣味音效，停留後會朗讀介紹！',
+          'Look at each card to hear its quirky sound on intersection and spoken pronunciation!'
+        );
+        document.getElementById('start-quiz-btn-text').textContent = formatLabel(
+          '進入填空練習',
+          'Start Fill-in-the-Blank'
+        );
+
+        const container = document.getElementById('learn-cards-container');
+        container.innerHTML = '';
+
+        STAGES.forEach((stage, idx) => {
+          const explored = appState.exploredStages.has(stage.id);
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.id = `learn-card-${stage.id}`;
+          card.dataset.gaze = 'true';
+          card.dataset.action = 'explore-stage';
+          card.dataset.stageId = stage.id;
+          card.className = 'gaze-target scalable-stage-card rounded-3xl p-4 sm:p-5 flex flex-col items-center text-center shadow-xl';
+
+          card.innerHTML = buildConsistentStageCardInner(
+            stage,
+            `learn-${stage.id}`,
+            explored ? '✅' : '🔊'
+          );
+
+          container.appendChild(card);
+
+          if (idx < STAGES.length - 1) {
+            const arrow = document.createElement('div');
+            arrow.className = 'text-3xl sm:text-5xl font-black px-1 select-none';
+            arrow.style.color = 'var(--accent-color)';
+            arrow.setAttribute('aria-hidden', 'true');
+            arrow.textContent = '→';
+            container.appendChild(arrow);
+          }
+        });
+      }
+
+      function renderQuizView(stepNum) {
+        document.getElementById('learn-view').classList.add('hidden');
+        document.getElementById('quiz-view').classList.remove('hidden');
+        document.getElementById('complete-view').classList.add('hidden');
+        document.getElementById('next-stage-wrapper').classList.add('hidden');
+
+        const roundIdx = stepNum - 2;
+        const roundCfg = QUIZ_ROUNDS[roundIdx];
+        const missingStage = STAGES[roundCfg.missingIndex];
+        const distractorStage = STAGES[roundCfg.distractorIndex];
+
+        appState.roundSolved = false;
+        appState.isAnimatingFlight = false;
+        if (appState.autoAdvanceTimer) {
+          clearTimeout(appState.autoAdvanceTimer);
+          appState.autoAdvanceTimer = null;
+        }
+
+        // Randomize option placement when first visiting this step
+        if (!appState.roundOptionsOrder[stepNum]) {
+          const swap = Math.random() < 0.5;
+          appState.roundOptionsOrder[stepNum] = swap
+            ? [distractorStage, missingStage]
+            : [missingStage, distractorStage];
+        }
+
+        document.getElementById('main-prompt-title').textContent = formatLabel(
+          `步驟 ${stepNum}（填空練習 ${roundIdx + 1}/4）：哪個階段不見了？`,
+          `Step ${stepNum} (Fill Blank ${roundIdx + 1}/4): Which stage is missing?`
+        );
+        document.getElementById('main-prompt-sub').textContent = formatLabel(
+          '請觀察青蛙的生命週期，找出缺少的階段，並用眼睛注視正確的圖片！',
+          'Observe the frog life cycle and gaze at the correct option card below!'
+        );
+        document.getElementById('options-heading').textContent = formatLabel(
+          '👇 注視下方正確卡片填入空缺',
+          '👇 Gaze at the correct card below to fill the blank'
+        );
+
+        const seqContainer = document.getElementById('quiz-sequence-container');
+        seqContainer.innerHTML = '';
+
+        STAGES.forEach((stage, idx) => {
+          const isMissing = idx === roundCfg.missingIndex;
+
+          if (isMissing) {
+            const slot = document.createElement('div');
+            slot.id = 'missing-target-slot';
+            slot.className = 'missing-slot-box scalable-stage-card rounded-3xl p-4 sm:p-5 flex flex-col items-center text-center shadow-inner';
+            slot.innerHTML = `
+              <div class="w-full flex items-center justify-between mb-2">
+                <span class="px-3.5 py-1 rounded-full text-lg sm:text-xl font-black" style="background-color: var(--accent-color); color: #050a0e;">
+                  ${stage.order}
+                </span>
+                <span class="text-2xl" aria-hidden="true">❓</span>
+              </div>
+              <div class="w-full aspect-[320/230] rounded-2xl flex flex-col items-center justify-center border-2 border-dashed mb-3" style="border-color: var(--accent-color);">
+                <span class="text-6xl sm:text-7xl font-black" style="color: var(--accent-color);">？</span>
+              </div>
+              <div class="text-2xl sm:text-3xl font-black leading-tight" style="color: var(--accent-color);">
+                ${settings.langMode === 'en' ? 'Missing Stage' : '缺失階段'}
+              </div>
+              ${
+                settings.langMode === 'bilingual'
+                  ? `<div class="text-xl sm:text-2xl font-extrabold mt-1" style="color: var(--accent-color);">Missing Stage</div>`
+                  : ''
+              }
+            `;
+            seqContainer.appendChild(slot);
+          } else {
+            const card = document.createElement('div');
+            card.className = 'scalable-stage-card rounded-3xl border-4 p-4 sm:p-5 flex flex-col items-center text-center shadow-xl';
+            card.style.borderColor = 'var(--border-color)';
+            card.style.backgroundColor = 'var(--bg-card)';
+            card.style.color = 'var(--text-primary)';
+            card.innerHTML = buildConsistentStageCardInner(
+              stage,
+              `seq-${stepNum}-${stage.id}`,
+              '✔️'
+            );
+            seqContainer.appendChild(card);
+          }
+
+          if (idx < STAGES.length - 1) {
+            const arrow = document.createElement('div');
+            arrow.className = 'text-3xl sm:text-5xl font-black px-1 select-none';
+            arrow.style.color = 'var(--accent-color)';
+            arrow.textContent = '→';
+            seqContainer.appendChild(arrow);
+          }
+        });
+
+        const optsContainer = document.getElementById('quiz-options-container');
+        optsContainer.innerHTML = '';
+
+        const options = appState.roundOptionsOrder[stepNum];
+        options.forEach((optStage) => {
+          const isCorrect = optStage.id === missingStage.id;
+          const optBtn = document.createElement('button');
+          optBtn.type = 'button';
+          optBtn.id = `option-card-${optStage.id}`;
+          optBtn.dataset.gaze = 'true';
+          optBtn.dataset.action = 'answer-option';
+          optBtn.dataset.stageId = optStage.id;
+          optBtn.dataset.isCorrect = isCorrect ? 'true' : 'false';
+          optBtn.className = 'gaze-target scalable-stage-card rounded-3xl p-4 sm:p-5 flex flex-col items-center text-center shadow-xl';
+
+          optBtn.innerHTML = buildConsistentStageCardInner(
+            optStage,
+            `opt-${stepNum}-${optStage.id}`,
+            '👁️'
+          );
+
+          optsContainer.appendChild(optBtn);
+        });
+      }
+
+      function renderCompleteView() {
+        document.getElementById('learn-view').classList.add('hidden');
+        document.getElementById('quiz-view').classList.add('hidden');
+        document.getElementById('complete-view').classList.remove('hidden');
+
+        document.getElementById('main-prompt-title').textContent = formatLabel(
+          '恭喜通關！青蛙生命週期全部完成！',
+          'Congratulations! Frog Life Cycle Mastered!'
+        );
+        document.getElementById('main-prompt-sub').textContent = formatLabel(
+          '蛙卵 → 蝌蚪 → 幼蛙 → 成蛙',
+          'Frogspawn → Tadpole → Metamorph → Adult Frog'
+        );
+        document.getElementById('complete-title').textContent = formatLabel(
+          '太棒了！你完成了全部青蛙生命週期挑戰！',
+          'Amazing Job! You Completed All Frog Life Cycle Questions!'
+        );
+        document.getElementById('complete-sub').textContent = formatLabel(
+          '你已經完全掌握了：蛙卵 → 蝌蚪 → 幼蛙 → 成蛙！',
+          'You mastered all 4 stages: Frogspawn → Tadpole → Metamorph → Adult Frog!'
+        );
+        document.getElementById('play-again-text').textContent = formatLabel('再玩一次', 'Play Again');
+        document.getElementById('review-stages-text').textContent = formatLabel('複習 4 個階段', 'Review Stages');
+      }
+
+      function speakCurrentPrompt(isIdleHint = false) {
+        if (!appState.started) return;
+
+        if (appState.currentStep === 1) {
+          if (isIdleHint) {
+            speakBilingual(
+              '請用眼睛注視發光嘅卡片，聽下青蛙生命週期嘅介紹啦！',
+              'Look at the shining card to hear the frog life cycle description!'
+            );
+          } else {
+            speakBilingual(
+              '步驟1，認識青蛙嘅4個生命週期階段：蛙卵、蝌蚪、幼蛙、成蛙。請注視任意卡片聽介紹。',
+              'Step 1. Explore the 4 stages of the frog life cycle: Frogspawn, Tadpole, Metamorph, and Adult Frog. Look at any card to hear it.'
+            );
+          }
+        } else if (appState.currentStep >= 2 && appState.currentStep <= 5) {
+          const roundCfg = QUIZ_ROUNDS[appState.currentStep - 2];
+          const missingStage = STAGES[roundCfg.missingIndex];
+          if (isIdleHint) {
+            speakBilingual(
+              `提示：發光嘅卡片係${missingStage.zhName}，用眼睛注視佢啦！`,
+              `Hint: Look at the shining card, ${missingStage.enName}!`
+            );
+          } else {
+            speakBilingual(
+              '請觀察青蛙嘅生命週期，搵出缺少嘅階段，並用眼睛注視正確嘅圖片。',
+              'Observe the frog life cycle, find the missing stage, and look at the correct picture.'
+            );
+          }
+        } else if (appState.currentStep === 6) {
+          speakBilingual(
+            '好叻呀！你完成咗全部青蛙生命週期挑戰！',
+            'Congratulations! You completed the entire frog life cycle challenge!'
+          );
+        }
+      }
+
+      function navigateToStep(stepNum, shouldSpeak = true) {
+        if (appState.autoAdvanceTimer) {
+          clearTimeout(appState.autoAdvanceTimer);
+          appState.autoAdvanceTimer = null;
+        }
+        clearIdleHint();
+        resetDwellState();
+        appState.currentStep = stepNum;
+        appState.lastInteractionTime = performance.now();
+        appState.lastIdleSpeechTime = 0;
+
+        updateTopNavUI();
+
+        if (stepNum === 1) {
+          renderLearnView();
+          setFeedback('🔊', '注視任意階段卡片，碰觸發出趣味音效，停留後朗讀名稱！', 'Gaze at any stage card: sound plays on touch, speech plays on dwell!');
+        } else if (stepNum >= 2 && stepNum <= 5) {
+          renderQuizView(stepNum);
+          setFeedback('❓', '找出缺少的階段，注視下方正確卡片！', 'Find the missing stage and gaze at the correct card below!');
+        } else {
+          renderCompleteView();
+          setFeedback('🏆', '全部完成！注視「再玩一次」可重新挑戰！', 'All done! Gaze at Play Again to restart!');
+        }
+
+        if (shouldSpeak && appState.started) {
+          speakCurrentPrompt(false);
+        }
+      }
+
+      /* ------------------------------------------------------------------------
+         6. SMOOTH FLIP FLIGHT ANIMATION INTO THE MISSING SLOT (NO SOUND AFTER SELECTION)
+         ------------------------------------------------------------------------ */
+      function handleCorrectOptionSelected(optionEl, stageObj) {
+        if (appState.roundSolved || appState.isAnimatingFlight) return;
+        appState.roundSolved = true;
+        appState.isAnimatingFlight = true;
+        clearIdleHint();
+
+        const stepNum = appState.currentStep;
+        appState.completedSteps.add(stepNum);
+        updateTopNavUI();
+
+        setFeedback(
+          '🎉',
+          `答啱喇！呢個就係${stageObj.zhName}，已經自動放入正確位置。`,
+          `Correct! That is ${stageObj.enName}, placed into the missing slot.`
+        );
+
+        // Speak Cantonese praise + stage pronunciation via TTS (NO sound effect after selection!)
+        speakBilingual(
+          `答啱喇！呢個就係${stageObj.zhName}，已經自動放入正確位置。`,
+          `Correct! That is ${stageObj.enName}. It has been placed in the correct spot.`,
+          () => {
+            if (appState.currentStep === stepNum && appState.roundSolved) {
+              appState.autoAdvanceTimer = setTimeout(() => {
+                advanceAfterRound(stepNum);
+              }, 1100);
+            }
+          }
+        );
+
+        const targetSlot = document.getElementById('missing-target-slot');
+        if (!targetSlot || !optionEl) {
+          return;
+        }
+
+        const srcRect = optionEl.getBoundingClientRect();
+        const dstRect = targetSlot.getBoundingClientRect();
+        const deltaX = dstRect.left - srcRect.left;
+        const deltaY = dstRect.top - srcRect.top;
+        const scaleX = dstRect.width / srcRect.width;
+        const scaleY = dstRect.height / srcRect.height;
+
+        const flyer = optionEl.cloneNode(true);
+        flyer.id = 'flying-stage-card';
+        flyer.classList.remove('is-gazed', 'idle-shining-hint');
+        flyer.style.position = 'fixed';
+        flyer.style.left = `${srcRect.left}px`;
+        flyer.style.top = `${srcRect.top}px`;
+        flyer.style.width = `${srcRect.width}px`;
+        flyer.style.height = `${srcRect.height}px`;
+        flyer.style.margin = '0';
+        flyer.style.transformOrigin = 'top left';
+        flyer.style.zIndex = '9000';
+        flyer.style.pointerEvents = 'none';
+        flyer.style.borderColor = 'var(--success-color)';
+        flyer.style.boxShadow = '0 0 40px rgba(74, 222, 128, 0.9)';
+        flyer.style.transition = 'transform 0.85s cubic-bezier(0.22, 1, 0.36, 1)';
+
+        document.body.appendChild(flyer);
+        optionEl.style.opacity = '0.2';
+
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            flyer.style.transform = `translate(${deltaX}px, ${deltaY}px) scale(${scaleX}, ${scaleY})`;
+          });
+        });
+
+        setTimeout(() => {
+          flyer.remove();
+          targetSlot.classList.remove('missing-slot-box');
+          targetSlot.className = 'scalable-stage-card rounded-3xl border-4 p-4 sm:p-5 flex flex-col items-center text-center shadow-xl transition-all duration-300';
+          targetSlot.style.borderColor = 'var(--border-color)';
+          targetSlot.style.backgroundColor = 'var(--bg-card)';
+          targetSlot.style.color = 'var(--text-primary)';
+          targetSlot.style.boxShadow = '0 0 32px rgba(74, 222, 128, 0.65)';
+          targetSlot.innerHTML = buildConsistentStageCardInner(
+            stageObj,
+            `filled-${stepNum}-${stageObj.id}`,
+            '✅'
+          );
+
+          appState.isAnimatingFlight = false;
+
+          // Show large dwell-selectable Next Stage button
+          const nextWrapper = document.getElementById('next-stage-wrapper');
+          const nextBtnText = document.getElementById('next-stage-btn-text');
+          if (nextBtnText) {
+            nextBtnText.textContent = stepNum < 5
+              ? formatLabel('下一關', 'Next Stage')
+              : formatLabel('查看通關結果', 'See Results');
+          }
+          if (nextWrapper) {
+            nextWrapper.classList.remove('hidden');
+          }
+        }, 880);
+      }
+
+      function advanceAfterRound(completedStep) {
+        if (appState.autoAdvanceTimer) {
+          clearTimeout(appState.autoAdvanceTimer);
+          appState.autoAdvanceTimer = null;
+        }
+        appState.isAnimatingFlight = false;
+        if (completedStep < 5) {
+          navigateToStep(completedStep + 1, true);
+        } else {
+          navigateToStep(6, true);
+        }
+      }
+
+      /* ------------------------------------------------------------------------
+         7. GAZE TARGET EXECUTION HANDLER (NO SOUND EFFECTS AFTER SELECTION)
+         ------------------------------------------------------------------------ */
+      function executeGazeAction(el) {
+        if (!el) return;
+        const action = el.dataset.action;
+
+        appState.lastInteractionTime = performance.now();
+        clearIdleHint();
+
+        if (action === 'start-game') {
+          ensureAudioContext();
+          document.getElementById('start-overlay').classList.add('hidden');
+          appState.started = true;
+          navigateToStep(1, true);
+          return;
+        }
+
+        if (action === 'goto-step') {
+          const targetStep = parseInt(el.dataset.step, 10);
+          if (!isNaN(targetStep)) {
+            navigateToStep(targetStep, true);
+          }
+          return;
+        }
+
+        if (action === 'cycle-lang') {
+          const order = ['bilingual', 'zh', 'en'];
+          const nextIdx = (order.indexOf(settings.langMode) + 1) % order.length;
+          settings.langMode = order[nextIdx];
+          saveSettings();
+          applyVisualSettings();
+          navigateToStep(appState.currentStep, true);
+          return;
+        }
+
+        if (action === 'replay-audio') {
+          speakCurrentPrompt(false);
+          return;
+        }
+
+        if (action === 'open-settings') {
+          appState.settingsOpen = true;
+          document.getElementById('settings-modal').classList.remove('hidden');
+          speakBilingual('已開啟無障礙設定', 'Accessibility settings opened');
+          return;
+        }
+
+        if (action === 'close-settings') {
+          appState.settingsOpen = false;
+          document.getElementById('settings-modal').classList.add('hidden');
+          appState.lastInteractionTime = performance.now();
+          speakBilingual('已關閉設定', 'Settings closed');
+          return;
+        }
+
+        if (action === 'set-dwell') {
+          settings.dwellTimeSec = parseFloat(el.dataset.val);
+          saveSettings();
+          applyVisualSettings();
+          speakBilingual(`凝視停留時間設為${settings.dwellTimeSec}秒`, `Dwell time set to ${settings.dwellTimeSec} seconds`);
+          return;
+        }
+
+        if (action === 'set-theme') {
+          settings.theme = el.dataset.theme;
+          if (settings.theme === 'hc-yellow') settings.accentColor = '#ffea00';
+          if (settings.theme === 'hc-blue') settings.accentColor = '#38bdf8';
+          if (settings.theme === 'hc-white') settings.accentColor = '#d97706';
+          saveSettings();
+          applyVisualSettings();
+          updateTopNavUI();
+          return;
+        }
+
+        if (action === 'set-accent') {
+          settings.accentColor = el.dataset.color;
+          saveSettings();
+          applyVisualSettings();
+          updateTopNavUI();
+          return;
+        }
+
+        if (action === 'set-scale') {
+          settings.cardScale = parseInt(el.dataset.val, 10) / 100;
+          saveSettings();
+          applyVisualSettings();
+          return;
+        }
+
+        if (action === 'cycle-voice') {
+          refreshSpeechVoices();
+          if (cantoneseVoices.length > 0) {
+            const curIdx = cantoneseVoices.findIndex(
+              (v) => selectedCantoneseVoice && v.voiceURI === selectedCantoneseVoice.voiceURI
+            );
+            const nextVoice = cantoneseVoices[(curIdx + 1) % cantoneseVoices.length];
+            selectedCantoneseVoice = nextVoice;
+            settings.preferredCantoneseVoiceURI = nextVoice.voiceURI;
+            saveSettings();
+            updateCantoneseVoiceDisplay();
+          }
+          speakUtteranceSequence([
+            { text: '你好！而家使用緊粵語發音：蛙卵、蝌蚪、幼蛙、成蛙。', lang: 'zh-HK' }
+          ]);
+          return;
+        }
+
+        if (action === 'test-voice') {
+          refreshSpeechVoices();
+          speakUtteranceSequence([
+            { text: '你好！青蛙生命週期：蛙卵、蝌蚪、幼蛙、成蛙。', lang: 'zh-HK' }
+          ]);
+          return;
+        }
+
+        if (action === 'explore-stage') {
+          const stageId = el.dataset.stageId;
+          const stageObj = STAGES.find((s) => s.id === stageId);
+          if (!stageObj) return;
+
+          appState.exploredStages.add(stageId);
+          if (appState.exploredStages.size === STAGES.length) {
+            appState.completedSteps.add(1);
+          }
+
+          // ONLY spoken TTS after dwell selection completes (weird sound already played on intersection!)
+          setFeedback('🐸', stageObj.zhDesc, stageObj.enDesc);
+          speakBilingual(stageObj.zhDesc, stageObj.enDesc);
+
+          const badgeIcon = el.querySelector('.stage-status-icon');
+          if (badgeIcon) badgeIcon.textContent = '✅';
+          updateTopNavUI();
+          return;
+        }
+
+        if (action === 'start-quiz') {
+          appState.completedSteps.add(1);
+          navigateToStep(2, true);
+          return;
+        }
+
+        if (action === 'next-stage') {
+          advanceAfterRound(appState.currentStep);
+          return;
+        }
+
+        if (action === 'answer-option') {
+          if (appState.roundSolved || appState.isAnimatingFlight) return;
+          const isCorrect = el.dataset.isCorrect === 'true';
+          const stageId = el.dataset.stageId;
+          const stageObj = STAGES.find((s) => s.id === stageId);
+          if (!stageObj) return;
+
+          if (isCorrect) {
+            handleCorrectOptionSelected(el, stageObj);
+          } else {
+            // NO sound effect after selection; gentle shake + encouraging Cantonese TTS hint only
+            el.classList.remove('shake-wrong');
+            void el.offsetWidth;
+            el.classList.add('shake-wrong');
+
+            setFeedback(
+              '💡',
+              `呢個唔係呀，呢個係${stageObj.zhName}，試下睇下另一個選項啦！`,
+              `Not this one, that is ${stageObj.enName}. Please look at the other option!`
+            );
+            speakBilingual(
+              '呢個唔係呀，試下睇下另一個選項啦！',
+              'Not this one, please look at the other option!'
+            );
+          }
+          return;
+        }
+
+        if (action === 'play-again') {
+          appState.completedSteps.clear();
+          appState.exploredStages.clear();
+          appState.roundOptionsOrder = {};
+          navigateToStep(1, true);
+        }
+      }
+
+      /* ------------------------------------------------------------------------
+         8. 2-SECOND IDLE SHINING HINT ENGINE
+         ------------------------------------------------------------------------ */
+      function getCorrectTargetForCurrentState() {
+        if (!appState.started || appState.settingsOpen || appState.isAnimatingFlight) {
+          return null;
+        }
+
+        if (appState.currentStep === 1) {
+          const nextUnexplored = STAGES.find((s) => !appState.exploredStages.has(s.id));
+          if (nextUnexplored) {
+            return document.getElementById(`learn-card-${nextUnexplored.id}`);
+          }
+          return document.getElementById('btn-start-quiz');
+        }
+
+        if (appState.currentStep >= 2 && appState.currentStep <= 5 && !appState.roundSolved) {
+          return document.querySelector('#quiz-options-container [data-is-correct="true"]');
+        }
+
+        return null;
+      }
+
+      function clearIdleHint() {
+        if (appState.idleHintActive) {
+          document.querySelectorAll('.idle-shining-hint').forEach((node) => {
+            node.classList.remove('idle-shining-hint');
+          });
+          appState.idleHintActive = false;
+        }
+      }
+
+      function updateIdleHint(now) {
+        if (!appState.started || appState.settingsOpen || appState.isAnimatingFlight || appState.roundSolved) {
+          clearIdleHint();
+          return;
+        }
+
+        const correctTarget = getCorrectTargetForCurrentState();
+        if (!correctTarget) {
+          clearIdleHint();
+          return;
+        }
+
+        if (appState.currentGazeEl === correctTarget) {
+          appState.lastInteractionTime = now;
+          clearIdleHint();
+          return;
+        }
+
+        const idleElapsed = now - appState.lastInteractionTime;
+        if (idleElapsed >= 2000) {
+          if (!appState.idleHintActive) {
+            appState.idleHintActive = true;
+            correctTarget.classList.add('idle-shining-hint');
+            const missingSlot = document.getElementById('missing-target-slot');
+            if (missingSlot) missingSlot.classList.add('idle-shining-hint');
+          }
+          if (now - appState.lastIdleSpeechTime > 7000 && !window.speechSynthesis.speaking) {
+            appState.lastIdleSpeechTime = now;
+            speakCurrentPrompt(true);
+          }
+        }
+      }
+
+      /* ------------------------------------------------------------------------
+         9. EYE-GAZE CURSOR TRACKING & DWELL INTERSECTION LOOP (60FPS)
+         ------------------------------------------------------------------------ */
+      const eyeCursorEl = document.getElementById('eye-cursor');
+      const dwellRingEl = document.getElementById('dwell-ring-progress');
+      const RING_CIRCUMFERENCE = 232.48;
+
+      function setDwellRingProgress(ratio) {
+        const clamped = Math.max(0, Math.min(1, ratio));
+        const offset = RING_CIRCUMFERENCE * (1 - clamped);
+        dwellRingEl.style.strokeDashoffset = offset.toFixed(2);
+      }
+
+      function resetDwellState() {
+        if (appState.currentGazeEl) {
+          appState.currentGazeEl.classList.remove('is-gazed');
+        }
+        appState.currentGazeEl = null;
+        appState.gazeStartTime = 0;
+        appState.dwellTriggeredForEl = null;
+        appState.intersectionSoundPlayedForEl = null;
+        eyeCursorEl.classList.remove('intersecting');
+        setDwellRingProgress(0);
+      }
+
+      function updatePointerPosition(x, y) {
+        appState.pointerX = x;
+        appState.pointerY = y;
+        document.documentElement.style.setProperty('--cursor-x', `${x}px`);
+        document.documentElement.style.setProperty('--cursor-y', `${y}px`);
+      }
+
+      window.addEventListener('pointermove', (e) => {
+        updatePointerPosition(e.clientX, e.clientY);
+      }, { passive: true });
+
+      window.addEventListener('mousemove', (e) => {
+        updatePointerPosition(e.clientX, e.clientY);
+      }, { passive: true });
+
+      window.addEventListener('touchstart', (e) => {
+        if (e.touches && e.touches[0]) {
+          updatePointerPosition(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+
+      window.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches[0]) {
+          updatePointerPosition(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+
+      // Direct click/tap support in addition to eye-gaze dwell
+      document.addEventListener('click', (e) => {
+        const target = e.target.closest('[data-gaze="true"]');
+        if (target) {
+          // Ensure intersection weird sound also plays on direct tap if not already played on entry
+          if (
+            appState.started &&
+            target.dataset.stageId &&
+            appState.intersectionSoundPlayedForEl !== target
+          ) {
+            appState.intersectionSoundPlayedForEl = target;
+            playStageIntersectionWeirdSound(target.dataset.stageId);
+          }
+          executeGazeAction(target);
+        }
+      });
+
+      document.getElementById('dwell-slider').addEventListener('input', (e) => {
+        settings.dwellTimeSec = parseFloat(e.target.value);
+        saveSettings();
+        applyVisualSettings();
+      });
+
+      document.getElementById('scale-slider').addEventListener('input', (e) => {
+        settings.cardScale = parseInt(e.target.value, 10) / 100;
+        saveSettings();
+        applyVisualSettings();
+      });
+
+      function gazeAnimationLoop(now) {
+        if (appState.pointerX >= 0 && appState.pointerY >= 0) {
+          const hitEl = document.elementFromPoint(appState.pointerX, appState.pointerY);
+          const gazeTarget = hitEl ? hitEl.closest('[data-gaze="true"]') : null;
+
+          const isBlockedByOverlay =
+            (!appState.started && gazeTarget && !gazeTarget.closest('#start-overlay')) ||
+            (appState.settingsOpen && gazeTarget && !gazeTarget.closest('#settings-modal'));
+
+          const validTarget = isBlockedByOverlay ? null : gazeTarget;
+
+          if (validTarget !== appState.currentGazeEl) {
+            if (appState.currentGazeEl) {
+              appState.currentGazeEl.classList.remove('is-gazed');
+            }
+            appState.currentGazeEl = validTarget;
+            appState.gazeStartTime = validTarget ? now : 0;
+            appState.dwellTriggeredForEl = null;
+            // Reset per-entry intersection sound lock when leaving/changing target
+            appState.intersectionSoundPlayedForEl = null;
+
+            if (validTarget) {
+              validTarget.classList.add('is-gazed');
+              eyeCursorEl.classList.add('intersecting');
+
+              // Trigger stage's weird sound effect IMMEDIATELY when eye cursor intersects target card
+              if (
+                appState.started &&
+                validTarget.dataset.stageId &&
+                !appState.roundSolved &&
+                !appState.isAnimatingFlight
+              ) {
+                appState.intersectionSoundPlayedForEl = validTarget;
+                playStageIntersectionWeirdSound(validTarget.dataset.stageId);
+              }
+            } else {
+              eyeCursorEl.classList.remove('intersecting');
+              setDwellRingProgress(0);
+            }
+          } else if (validTarget) {
+            const dwellDurationMs = settings.dwellTimeSec * 1000;
+            const elapsed = now - appState.gazeStartTime;
+            const ratio = elapsed / dwellDurationMs;
+            setDwellRingProgress(ratio);
+
+            if (elapsed >= dwellDurationMs && appState.dwellTriggeredForEl !== validTarget) {
+              appState.dwellTriggeredForEl = validTarget;
+              setDwellRingProgress(1);
+              executeGazeAction(validTarget);
+            }
+          }
+        }
+
+        updateIdleHint(now);
+        requestAnimationFrame(gazeAnimationLoop);
+      }
+
+      /* ------------------------------------------------------------------------
+         10. INITIALIZE APPLICATION ON LOAD
+         ------------------------------------------------------------------------ */
+      window.addEventListener('load', () => {
+        applyVisualSettings();
+        updateTopNavUI();
+        renderLearnView();
+        appState.lastInteractionTime = performance.now();
+        requestAnimationFrame(gazeAnimationLoop);
+      });
+    })();
+  </script>
+</body>
+</html>
